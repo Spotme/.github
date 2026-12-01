@@ -32,7 +32,7 @@ permissions:
   pull-requests: write
 
 env:
-  SQUAD_TEAMS: 'squad-1 squad-2 squad-3'
+  SQUAD_TEAMS: 'squad-1 squad-2 squad-3 core-infra'
 
 jobs:
   label:
