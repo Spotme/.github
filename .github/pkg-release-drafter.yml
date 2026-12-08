@@ -25,7 +25,8 @@ categories:
     labels: ['chore', 'dependencies']
 
 # "#$NUMBER" is required: the drafter workflow reads PR numbers back from the body.
-change-template: '- $TITLE (#$NUMBER) @$AUTHOR'
+# The explicit $URL link keeps the PR clickable wherever the notes are shown.
+change-template: '- $TITLE ([#$NUMBER]($URL)) @$AUTHOR'
 change-title-escapes: '\<*_&'
 
 exclude-labels: ['skip-changelog']
