@@ -6,9 +6,10 @@
 
 ### Requires
 <!--
-Other pkg-* packages that must be on production together with this change.
-One per line, exact format, or "- none":
+Other pkg-* packages, or packages living in the backend repo, that must be on
+production together with this change. One per line, exact format, or "- none":
 - pkg-agenda@1.2.3
+- backend/package-name@1.2.3
 Keep this as the last section.
 -->
 - none

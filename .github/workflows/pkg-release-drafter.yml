@@ -177,7 +177,7 @@ jobs:
             gh pr view "$n" --json body --jq .body 2>/dev/null \
               | tr -d '\r' | perl -0pe 's/<!--.*?-->//gs' \
               | sed -n '/^### Requires/,/^#/{/^#/!p;}' \
-              | grep -E '^- pkg-[a-z0-9-]+@[0-9]+\.[0-9]+\.[0-9]+$' || true
+              | grep -E '^- (pkg-[a-z0-9-]+|backend/[a-z0-9-]+)@[0-9]+\.[0-9]+\.[0-9]+$' || true
           done <<<"$prs" \
             | sed 's/^- //' \
             | sort -t@ -k1,1 -k2,2V \
