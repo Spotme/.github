@@ -12,7 +12,7 @@ here.
 | File | Purpose |
 |------|---------|
 | `.github/workflows/pkg-release-drafter.yml` | Reusable workflow. On every PR merged into a package repo's default branch: derives the version label from the PR title, excludes revert pairs, freezes the draft on `release:new`, runs release-drafter, deletes empty drafts and rebuilds the `## Requires` section. |
-| `.github/workflows/pkg-requires-check.yml` | Reusable workflow. Validates `### Requires` in PR descriptions. |
+| `.github/workflows/pkg-requires-check.yml` | Reusable workflow. Validates `### Requires` in PR descriptions (`pkg-*` and `backend/<name>` entries). |
 | `.github/pkg-release-drafter.yml` | release-drafter config shared by all package repos. A repo only needs its own `.github/pkg-release-drafter.yml` to override it. |
 | `.github/PULL_REQUEST_TEMPLATE.md` | Org-wide default PR template with the `### Requires` block. Used by every repo that has no PR template of its own. |
 
