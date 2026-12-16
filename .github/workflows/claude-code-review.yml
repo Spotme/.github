@@ -24,8 +24,10 @@ on:
         type: string
         required: true
     secrets:
+      # Not required: Dependabot runs get no secrets, and a missing required one
+      # fails the call before the jobs' `if:` can skip them.
       CLAUDE_CODE_OAUTH_TOKEN:
-        required: true
+        required: false
 
 # Both jobs skip the same PRs — keep the two `if:` in sync. Skipped: bots
 # (Dependabot runs get no secrets; merge-up PRs carry already reviewed code),
