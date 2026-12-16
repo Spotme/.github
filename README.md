@@ -7,6 +7,42 @@ release-drafter config from here with their default workflow token, which
 cannot read private repos. Never put secrets, customer names or internal URLs
 here.
 
+## Claude code review
+
+`.github/workflows/claude-code-review.yml` is a reusable workflow with two jobs:
+`review` posts a Claude code review when a PR is opened, reopened or marked ready;
+`risk` adds an advisory `risk-low` / `risk-medium` / `risk-high` label and a
+one-line reason, and updates them on every push. It never approves a PR.
+
+To add it to a repo:
+
+1. Give the repo access to the `CLAUDE_CODE_OAUTH_TOKEN` org secret.
+2. Add `.github/workflows/claude-code-review.yml`:
+
+```yaml
+name: Claude Code Review
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  checks: read
+  statuses: read
+  id-token: write
+jobs:
+  claude:
+    uses: Spotme/.github/.github/workflows/claude-code-review.yml@main
+    secrets: inherit
+    with:
+      risk_notes: |
+        - What reaches every customer, can't be reverted, or breaks easily in this repo.
+```
+
+The jobs skip themselves on the PR that adds this file, so the first review comes
+on the next PR.
+
 ## pkg-* release automation
 
 | File | Purpose |
