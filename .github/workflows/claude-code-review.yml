@@ -75,7 +75,8 @@ jobs:
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"
             --append-system-prompt "Run every subagent in the foreground and wait for its result before you end your turn."
 
-  # Runs on every push too, so the label follows the PR as it changes.
+  # Runs on every push too, merges of the base branch included, so the label
+  # follows the PR as it changes.
   risk:
     if: >-
       github.event.pull_request.user.type != 'Bot' &&
@@ -94,33 +95,13 @@ jobs:
       issues: write
       id-token: write
     steps:
-      # A push whose head is a merge commit (usually the base branch merged in)
-      # keeps the last score: the PR's own change didn't move. Only when there is
-      # one: a merge push can cancel the first scoring run (e.g. right after
-      # ready_for_review), and skipping then leaves the PR unlabelled.
-      - name: Skip merge pushes
-        id: gate
-        if: github.event.action == 'synchronize'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          PARENTS=$(gh api "repos/${GH_REPO}/commits/${HEAD_SHA}" --jq '.parents | length')
-          SCORED=$(gh pr view "$PR_NUMBER" --json labels --jq '[.labels[].name | select(startswith("risk-"))] | length')
-          if [ "$PARENTS" -gt 1 ] && [ "$SCORED" -gt 0 ]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/checkout@v6
-        if: steps.gate.outputs.skip != 'true'
         with:
           fetch-depth: 1
       # Claude gets read-only tools and returns a verdict; the shell step applies
       # it. The verdict is still drawn from the PR's own text, so the label is
       # advisory — don't gate merges on it.
       - uses: anthropics/claude-code-action@v1
-        if: steps.gate.outputs.skip != 'true'
         id: risk
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
