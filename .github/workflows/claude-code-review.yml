@@ -75,8 +75,7 @@ jobs:
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"
             --append-system-prompt "Run every subagent in the foreground and wait for its result before you end your turn."
 
-  # Runs on every push too, merges of the base branch included, so the label
-  # follows the PR as it changes.
+  # Runs on every push too, so the label follows the PR as it changes.
   risk:
     if: >-
       github.event.pull_request.user.type != 'Bot' &&
@@ -95,13 +94,42 @@ jobs:
       issues: write
       id-token: write
     steps:
+      # Skips a push that leaves the PR's own diff as it was when last scored: a
+      # rebase, or a merge of the base branch without conflicts. Compared with the
+      # scored commit, not the previous push, since a newer push cancels a running
+      # score. Anything it can't read (old commit gone, diff too big) rescores.
+      - name: Skip unchanged diff
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          LABELS=$(gh pr view "$PR_NUMBER" --json labels --jq '[.labels[].name | select(startswith("risk-"))] | length')
+          SCORED_SHA=$(gh api "repos/${GH_REPO}/issues/${PR_NUMBER}/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- merge-risk")) | .body' | head -n 1 \
+            | sed -n 's/^<!-- merge-risk sha=\([0-9a-f]\{40\}\) -->.*/\1/p')
+          [ "$LABELS" -gt 0 ] && [ -n "$SCORED_SHA" ] || exit 0
+          # patch-id ignores line numbers, so the same change rebased elsewhere matches.
+          diff_id() {
+            gh api "repos/${GH_REPO}/compare/${BASE_REF}...$1" -H 'Accept: application/vnd.github.diff' \
+              | git patch-id --stable | cut -d ' ' -f 1
+          }
+          OLD=$(diff_id "$SCORED_SHA") && NEW=$(diff_id "$HEAD_SHA") || exit 0
+          if [ -n "$OLD" ] && [ "$OLD" = "$NEW" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v6
+        if: steps.gate.outputs.skip != 'true'
         with:
           fetch-depth: 1
       # Claude gets read-only tools and returns a verdict; the shell step applies
       # it. The verdict is still drawn from the PR's own text, so the label is
       # advisory — don't gate merges on it.
       - uses: anthropics/claude-code-action@v1
+        if: steps.gate.outputs.skip != 'true'
         id: risk
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -135,6 +163,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           # Parsed in the script: fromJSON() here fails the step on an empty
           # verdict even when the `if:` above is false.
           VERDICT: ${{ steps.risk.outputs.structured_output }}
@@ -151,9 +180,10 @@ jobs:
           OTHERS=$(printf 'risk-%s\n' low medium high | grep -vx "risk-${RISK}" | paste -sd, -)
           gh pr edit "$PR_NUMBER" --remove-label "$OTHERS" --add-label "risk-${RISK}"
 
-          # One comment per PR, edited in place on later pushes.
-          MARKER='<!-- merge-risk -->'
-          BODY="${MARKER}
+          # One comment per PR, edited in place on later pushes. The marker keeps
+          # the scored commit for the gate step.
+          MARKER='<!-- merge-risk'
+          BODY="${MARKER} sha=${HEAD_SHA} -->
           **Merge risk: ${RISK}** — ${REASON}"
           COMMENT_ID=$(gh api "repos/${GH_REPO}/issues/${PR_NUMBER}/comments" --paginate \
             --jq ".[] | select(.body | startswith(\"${MARKER}\")) | .id" | head -n 1)
